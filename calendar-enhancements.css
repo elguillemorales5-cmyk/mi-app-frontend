@@ -237,22 +237,6 @@
   color: #3f684b;
 }
 
-.logo-url-field {
-  display: grid;
-  gap: 7px;
-  color: #737b70;
-  font-size: 11px;
-}
-
-.logo-url-field input {
-  width: 100%;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid #e6e9e3;
-  border-radius: 10px;
-  background: #fff;
-}
-
 .hero-logo-wrap {
   display: grid;
   width: 92px;
@@ -299,5 +283,96 @@
     width: 72px;
     height: 72px;
     border-radius: 20px;
+  }
+}
+
+.install-prompt {
+  position: fixed;
+  z-index: 1000;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  width: min(390px, calc(100vw - 32px));
+  padding: 19px 42px 18px 18px;
+  border: 1px solid rgba(71, 94, 72, 0.13);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(24, 42, 29, 0.2);
+  animation: install-prompt-in 240ms ease-out both;
+}
+
+.install-prompt-icon {
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 13px;
+  background: #edf3e9;
+  color: #456b51;
+}
+
+.install-prompt-copy strong {
+  display: block;
+  margin: 1px 0 5px;
+  color: #263d2d;
+  font-family: Georgia, serif;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.install-prompt-copy p {
+  margin: 0 0 10px;
+  color: #737b70;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.install-prompt-action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #456b51;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.install-prompt-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #788075;
+}
+
+.install-prompt-close:hover {
+  background: #f0f3ee;
+}
+
+@keyframes install-prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .install-prompt {
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: calc(100vw - 24px);
+    padding-left: 14px;
   }
 }

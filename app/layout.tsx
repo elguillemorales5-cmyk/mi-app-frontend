@@ -1,5 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { InstallPrompt } from '../components/install-prompt'
 import '../globals.css'
 import '../calendar-enhancements.css'
 
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="es" className="bg-background">
       <body className="font-sans antialiased">
         {children}
+        <InstallPrompt />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

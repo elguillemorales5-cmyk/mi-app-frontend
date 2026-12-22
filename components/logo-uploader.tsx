@@ -17,19 +17,23 @@ function resizeLogo(file: File) {
 
     image.onload = () => {
       URL.revokeObjectURL(objectUrl)
-      const scale = Math.min(1, 400 / Math.max(image.naturalWidth, image.naturalHeight))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-      const context = canvas.getContext('2d')
+      try {
+        const scale = Math.min(1, 400 / Math.max(image.naturalWidth, image.naturalHeight))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+        const context = canvas.getContext('2d')
 
-      if (!context) {
-        reject(new Error('No se pudo procesar la imagen'))
-        return
+        if (!context) {
+          reject(new Error('No se pudo procesar la imagen'))
+          return
+        }
+
+        context.drawImage(image, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL('image/webp', 0.8))
+      } catch (error) {
+        reject(error)
       }
-
-      context.drawImage(image, 0, 0, canvas.width, canvas.height)
-      resolve(canvas.toDataURL('image/webp', 0.8))
     }
 
     image.onerror = () => {
@@ -47,12 +51,14 @@ export function LogoUploader({ value, onChange, onError, onReset }: LogoUploader
 
   const handleFile = async (file?: File) => {
     if (!file) return
-    if (!file.type.startsWith('image/')) {
+    const isImage =
+      file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name)
+    if (!isImage) {
       onError('Seleccioná un archivo de imagen')
       return
     }
-    if (file.size > 10 * 1024 * 1024) {
-      onError('El archivo debe pesar menos de 10 MB')
+    if (file.size > 25 * 1024 * 1024) {
+      onError('El archivo debe pesar menos de 25 MB')
       return
     }
 
@@ -82,7 +88,7 @@ export function LogoUploader({ value, onChange, onError, onReset }: LogoUploader
             <input
               ref={inputRef}
               type="file"
-              accept="image/*"
+              accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,image/jpeg,image/png,image/webp,image/*"
               disabled={processing}
               onChange={(event) => void handleFile(event.target.files?.[0])}
             />
@@ -99,15 +105,6 @@ export function LogoUploader({ value, onChange, onError, onReset }: LogoUploader
           </div>
         </div>
       </div>
-      <label className="logo-url-field">
-        O usar una URL
-        <input
-          type="url"
-          value={value.startsWith('data:') ? '' : value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder="https://..."
-        />
-      </label>
     </div>
   )
 }
