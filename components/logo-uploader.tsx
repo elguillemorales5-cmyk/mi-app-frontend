@@ -5,9 +5,14 @@ import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react'
 
 type LogoUploaderProps = {
   value: string
+  scale: number
+  offsetX: number
+  offsetY: number
   onChange: (value: string) => void | Promise<void>
+  onLayoutChange: (layout: { logoScale: number; logoOffsetX: number; logoOffsetY: number }) => void
+  onRemove: () => void | Promise<void>
+  onReset: () => void | Promise<void>
   onError: (message: string) => void
-  onReset: () => void
 }
 
 function resizeLogo(file: File) {
@@ -56,58 +61,101 @@ function resizeLogo(file: File) {
   })
 }
 
-export function LogoUploader({ value, onChange, onError, onReset }: LogoUploaderProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
+export function LogoUploader({
+  value,
+  scale,
+  offsetX,
+  offsetY,
+  onChange,
+  onLayoutChange,
+  onRemove,
+  onReset,
+  onError,
+}: LogoUploaderProps) {
+  const logoInputRef = useRef<HTMLInputElement>(null)
   const [processing, setProcessing] = useState(false)
+  const [message, setMessage] = useState('')
+  const [hasError, setHasError] = useState(false)
+
+  const runAction = async (action: () => void | Promise<void>, successMessage: string) => {
+    setMessage('')
+    setHasError(false)
+    try {
+      await action()
+      setMessage(successMessage)
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'No se pudo guardar el logo'
+      setMessage(errorMessage)
+      setHasError(true)
+      onError(errorMessage)
+    }
+  }
 
   const handleFile = async (file?: File) => {
     if (!file) return
     const isImage =
       file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name)
     if (!isImage) {
+      setMessage('Seleccioná un archivo de imagen')
+      setHasError(true)
       onError('Seleccioná un archivo de imagen')
       return
     }
     if (file.size > 25 * 1024 * 1024) {
+      setMessage('El archivo debe pesar menos de 25 MB')
+      setHasError(true)
       onError('El archivo debe pesar menos de 25 MB')
       return
     }
 
     setProcessing(true)
+    setMessage('')
+    setHasError(false)
     try {
       await onChange(await resizeLogo(file))
+      setMessage('Logo guardado correctamente')
     } catch (error) {
       console.error('Logo image processing failed', error)
-      if (error instanceof Error && error.message === 'No se pudo reducir el logo a menos de 60 KB') {
-        onError(error.message)
-      } else {
-        onError('No se pudo procesar la imagen')
-      }
+      const errorMessage =
+        error instanceof Error ? error.message : 'No se pudo procesar ni guardar el logo'
+      setMessage(errorMessage)
+      setHasError(true)
+      onError(errorMessage)
     } finally {
       setProcessing(false)
-      if (inputRef.current) inputRef.current.value = ''
+      if (logoInputRef.current) logoInputRef.current.value = ''
     }
   }
+
+  const logoTransform = `translate(${offsetX}%, ${offsetY}%) scale(${scale})`
 
   return (
     <div className="logo-uploader">
       <span className="logo-uploader-label">Logo de la quinta</span>
       <div className="logo-uploader-row">
         <div className="logo-preview">
-          {value ? <img src={value} alt="Vista previa del logo" /> : <ImagePlus aria-hidden="true" />}
+          {value ? (
+            <img
+              src={value}
+              alt="Vista previa del logo"
+              style={{ transform: logoTransform }}
+            />
+          ) : (
+            <ImagePlus aria-hidden="true" />
+          )}
         </div>
         <div className="logo-uploader-controls">
           <button
             type="button"
             className="button button-outline logo-upload-button"
             disabled={processing}
-            onClick={() => inputRef.current?.click()}
+            onClick={() => logoInputRef.current?.click()}
           >
             <ImagePlus size={16} />
             {processing ? 'Procesando…' : 'Subir logo desde PC'}
           </button>
           <input
-            ref={inputRef}
+            ref={logoInputRef}
             className="logo-file-input"
             type="file"
             accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
@@ -119,17 +167,86 @@ export function LogoUploader({ value, onChange, onError, onReset }: LogoUploader
             }}
           />
           <div className="logo-secondary-actions">
-            <button type="button" className="logo-text-button" onClick={onReset}>
+            <button
+              type="button"
+              className="logo-text-button"
+              onClick={() => void runAction(onReset, 'Logo y encuadre restaurados')}
+            >
               <RotateCcw size={14} /> Restaurar
             </button>
-            {value && (
-              <button type="button" className="logo-text-button" onClick={() => onChange('')}>
-                <Trash2 size={14} /> Quitar
-              </button>
-            )}
+            <button
+              type="button"
+              className="logo-text-button"
+              disabled={!value}
+              onClick={() => void runAction(onRemove, 'Logo quitado')}
+            >
+              <Trash2 size={14} /> Quitar
+            </button>
           </div>
         </div>
       </div>
+      <div className="logo-framing-controls">
+        <label>
+          <span>Zoom <output>{scale.toFixed(1)}×</output></span>
+          <input
+            type="range"
+            min="0.6"
+            max="2"
+            step="0.1"
+            value={scale}
+            onChange={(event) =>
+              onLayoutChange({
+                logoScale: Number(event.target.value),
+                logoOffsetX: offsetX,
+                logoOffsetY: offsetY,
+              })
+            }
+          />
+        </label>
+        <label>
+          <span>Horizontal <output>{offsetX}%</output></span>
+          <input
+            type="range"
+            min="-50"
+            max="50"
+            step="1"
+            value={offsetX}
+            onChange={(event) =>
+              onLayoutChange({
+                logoScale: scale,
+                logoOffsetX: Number(event.target.value),
+                logoOffsetY: offsetY,
+              })
+            }
+          />
+        </label>
+        <label>
+          <span>Vertical <output>{offsetY}%</output></span>
+          <input
+            type="range"
+            min="-50"
+            max="50"
+            step="1"
+            value={offsetY}
+            onChange={(event) =>
+              onLayoutChange({
+                logoScale: scale,
+                logoOffsetX: offsetX,
+                logoOffsetY: Number(event.target.value),
+              })
+            }
+          />
+        </label>
+      </div>
+      {message && (
+        <p
+          className="logo-upload-message"
+          role={hasError ? 'alert' : 'status'}
+          aria-live={hasError ? 'assertive' : 'polite'}
+        >
+          {message}
+        </p>
+      )}
     </div>
   )
 }
