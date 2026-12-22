@@ -1,4 +1,4 @@
-import { QuintaApp } from '@/components/quinta-app'
+import { QuintaApp } from '../quinta-app'
 
 export default function Page() {
   return <QuintaApp />
