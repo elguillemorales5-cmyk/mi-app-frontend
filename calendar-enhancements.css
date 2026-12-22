@@ -204,19 +204,69 @@
 
 .brand-logo-frame {
   display: grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   place-items: center;
-  overflow: visible;
+  overflow: hidden;
+  border: 1px solid rgba(195, 155, 91, 0.62);
+  border-radius: 50%;
+  background: #eeece4;
+  box-shadow: 0 2px 8px rgba(32, 35, 29, 0.12);
 }
 
 .site-header .brand-logo-frame img {
   width: 100%;
   height: 100%;
-  border-radius: 0;
-  object-fit: contain;
+  border-radius: 50%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
   transform-origin: center;
+}
+
+@media (min-width: 640px) {
+  .brand-logo-frame {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+  }
+}
+
+.brand-name-metal {
+  display: inline-block;
+  color: #4a453b;
+  background: linear-gradient(
+    105deg,
+    #4a3e2c 0%,
+    #a47935 18%,
+    #706e68 32%,
+    #9c9b95 43%,
+    #292b29 58%,
+    #a77a31 76%,
+    #49443a 100%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: brand-metal-shimmer 12s ease-in-out infinite;
+}
+
+@keyframes brand-metal-shimmer {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-name-metal {
+    animation: none;
+    background-position: 50% 50%;
+  }
 }
 
 .logo-uploader-controls {
@@ -302,17 +352,24 @@
 
 .hero-logo-wrap {
   display: grid;
-  width: 92px;
-  height: 92px;
-  margin-bottom: 22px;
+  width: 80px;
+  height: 80px;
+  flex: 0 0 80px;
+  margin: 0 0 18px;
   place-items: center;
-  overflow: visible;
+  overflow: hidden;
+  border: 1px solid rgba(217, 181, 141, 0.78);
+  border-radius: 50%;
+  background: #eeece4;
+  box-shadow: 0 8px 22px rgba(12, 19, 14, 0.26);
 }
 
 .hero-logo-wrap img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  border-radius: 50%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
   transform-origin: center;
 }
 
@@ -337,10 +394,13 @@
     justify-content: center;
     gap: 9px 14px;
   }
+}
 
+@media (min-width: 640px) {
   .hero-logo-wrap {
-    width: 72px;
-    height: 72px;
+    width: 96px;
+    height: 96px;
+    flex-basis: 96px;
   }
 }
 
