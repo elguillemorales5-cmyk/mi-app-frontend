@@ -60,22 +60,11 @@ function hasAdminSession(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     const supabase = getSupabase()
-    let { data: record, error } = await supabase
+    const { data: record, error } = await supabase
       .from('quinta_app_state')
       .select('*')
-      .eq('id', 'main')
+      .limit(1)
       .maybeSingle()
-
-    if (error) {
-      console.error('Failed to read the main quinta state record', error)
-      return NextResponse.json({ error: 'No se pudo cargar el estado' }, { status: 500 })
-    }
-
-    if (!record) {
-      const fallback = await supabase.from('quinta_app_state').select('*').limit(1).maybeSingle()
-      record = fallback.data
-      error = fallback.error
-    }
 
     if (error) {
       console.error('Failed to read quinta state', error)
@@ -118,9 +107,21 @@ async function saveState(request: NextRequest) {
   }
 
   try {
-    const { error } = await getSupabase()
+    const supabase = getSupabase()
+    const { data: existingRow, error: readError } = await supabase
       .from('quinta_app_state')
-      .upsert({ id: 'main', state: body.state }, { onConflict: 'id' })
+      .select('id')
+      .limit(1)
+      .maybeSingle()
+
+    if (readError) {
+      console.error('Failed to read quinta state before saving', readError)
+      return NextResponse.json({ error: 'No se pudo guardar el estado' }, { status: 500 })
+    }
+
+    const { error } = await supabase
+      .from('quinta_app_state')
+      .upsert({ id: existingRow?.id ?? true, state: body.state }, { onConflict: 'id' })
 
     if (error) {
       console.error('Failed to save quinta state', error)
