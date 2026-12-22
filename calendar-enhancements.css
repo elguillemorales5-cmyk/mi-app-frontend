@@ -217,6 +217,10 @@
   display: none;
 }
 
+.logo-file-input {
+  display: none;
+}
+
 .logo-secondary-actions {
   display: flex;
   gap: 14px;
