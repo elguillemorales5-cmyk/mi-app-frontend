@@ -5,7 +5,8 @@ import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from '@/lib/admin-sessi
 type AppState = Record<string, unknown>
 
 function getSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const url =
+    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://wgrfdhpvwtxwbgixcrpn.supabase.co'
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
   if (!url || !serviceRoleKey) {

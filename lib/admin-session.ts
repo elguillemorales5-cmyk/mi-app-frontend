@@ -5,10 +5,14 @@ export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 8
 
 function getSigningSecret() {
   const secret = process.env.ADMIN_SESSION_SECRET
-  if (!secret) {
-    throw new Error('ADMIN_SESSION_SECRET must be configured')
+  if (secret) return secret
+
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (serviceRoleKey) {
+    return createHmac('sha256', serviceRoleKey).update('admin-session-signing-key').digest()
   }
-  return secret
+
+  throw new Error('ADMIN_SESSION_SECRET or SUPABASE_SERVICE_ROLE_KEY must be configured')
 }
 
 function sign(payload: string) {
