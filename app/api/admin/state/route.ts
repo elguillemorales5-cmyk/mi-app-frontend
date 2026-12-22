@@ -4,6 +4,10 @@ import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from '@/lib/admin-sessi
 
 type AppState = Record<string, unknown>
 
+const STATE_COLUMN_CANDIDATES = ['data', 'payload', 'content', 'state', 'value', 'config']
+const STATE_FIELDS = new Set(['settings', 'amenities', 'bookings', 'notices', 'closed'])
+const SYSTEM_COLUMNS = new Set(['id', 'created_at', 'updated_at'])
+
 function getSupabase() {
   const url =
     process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://wgrfdhpvwtxwbgixcrpn.supabase.co'
@@ -18,12 +22,35 @@ function getSupabase() {
   })
 }
 
-function getStoredState(record: Record<string, unknown> | null) {
+function isStateObject(value: unknown): value is AppState {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).some((key) => STATE_FIELDS.has(key))
+  )
+}
+
+function getStateColumn(record: Record<string, unknown>) {
+  for (const column of STATE_COLUMN_CANDIDATES) {
+    if (isStateObject(record[column])) return column
+  }
+
+  return Object.entries(record).find(
+    ([column, value]) => !SYSTEM_COLUMNS.has(column) && isStateObject(value),
+  )?.[0]
+}
+
+function getStoredState(record: Record<string, unknown> | null): AppState | null {
   if (!record) return null
-  const state = record.state ?? record.data
-  return typeof state === 'object' && state !== null && !Array.isArray(state)
-    ? (state as AppState)
-    : null
+
+  const stateColumn = getStateColumn(record)
+  if (stateColumn) return record[stateColumn] as AppState
+
+  const flatState = Object.fromEntries(
+    Object.entries(record).filter(([column]) => !SYSTEM_COLUMNS.has(column)),
+  )
+  return Object.keys(flatState).length > 0 ? flatState : null
 }
 
 function getPublicState(state: AppState): AppState {
@@ -106,11 +133,13 @@ async function saveState(request: NextRequest) {
     return NextResponse.json({ error: 'Estado inválido' }, { status: 400 })
   }
 
+  const state = body.state as AppState
+
   try {
     const supabase = getSupabase()
     const { data: existingRow, error: readError } = await supabase
       .from('quinta_app_state')
-      .select('id')
+      .select('*')
       .limit(1)
       .maybeSingle()
 
@@ -119,12 +148,42 @@ async function saveState(request: NextRequest) {
       return NextResponse.json({ error: 'No se pudo guardar el estado' }, { status: 500 })
     }
 
-    const { error } = await supabase
-      .from('quinta_app_state')
-      .upsert({ id: existingRow?.id ?? true, state: body.state }, { onConflict: 'id' })
+    const id = existingRow?.id ?? true
+    const stateColumn = existingRow ? getStateColumn(existingRow) : undefined
+    const rowsToSave: Record<string, unknown>[] = stateColumn
+      ? [{ id, [stateColumn]: body.state }]
+      : existingRow
+        ? [
+            {
+              id,
+              ...Object.fromEntries(
+                Object.keys(existingRow)
+                  .filter((column) => !SYSTEM_COLUMNS.has(column) && column in state)
+                  .map((column) => [column, state[column]]),
+              ),
+            },
+          ]
+        : STATE_COLUMN_CANDIDATES.map((column) => ({ id, [column]: state }))
 
-    if (error) {
-      console.error('Failed to save quinta state', error)
+    let saveError: { code?: string; message?: string } | null = null
+    let saved = false
+    for (const row of rowsToSave) {
+      const { error } = await supabase
+        .from('quinta_app_state')
+        .upsert(row, { onConflict: 'id' })
+
+      if (!error) {
+        saved = true
+        break
+      }
+
+      saveError = error
+      if (!existingRow && error.code === 'PGRST204') continue
+      break
+    }
+
+    if (!saved) {
+      console.error('Failed to save quinta state', saveError)
       return NextResponse.json({ error: 'No se pudo guardar el estado' }, { status: 500 })
     }
 
