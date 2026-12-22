@@ -1,6 +1,12 @@
 import type { MetadataRoute } from 'next'
+import { getPwaIconMetadata } from '@/lib/pwa-icon'
 
-export default function manifest(): MetadataRoute.Manifest {
+export const dynamic = 'force-dynamic'
+
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const icon = await getPwaIconMetadata()
+  const iconUrl = `/api/pwa-icon?v=${icon.version}`
+
   return {
     id: '/',
     name: 'Sol y Luna | Quinta de alquiler',
@@ -13,15 +19,21 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#f8f8f4',
     icons: [
       {
-        src: '/pwa-icon.svg',
+        src: iconUrl,
         sizes: '192x192',
-        type: 'image/svg+xml',
+        type: icon.contentType,
         purpose: 'any',
       },
       {
-        src: '/pwa-icon.svg',
+        src: iconUrl,
         sizes: '512x512',
-        type: 'image/svg+xml',
+        type: icon.contentType,
+        purpose: 'any',
+      },
+      {
+        src: iconUrl,
+        sizes: '512x512',
+        type: icon.contentType,
         purpose: 'maskable',
       },
     ],
