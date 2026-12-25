@@ -2,11 +2,20 @@ import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from '@/lib/admin-session'
 
+export const dynamic = 'force-dynamic'
+
 type AppState = Record<string, unknown>
 
 const STATE_COLUMN_CANDIDATES = ['data', 'payload', 'content', 'state', 'value', 'config']
 const STATE_FIELDS = new Set(['settings', 'amenities', 'bookings', 'notices', 'closed'])
 const SYSTEM_COLUMNS = new Set(['id', 'created_at', 'updated_at'])
+
+function stateResponse(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { 'Cache-Control': 'no-store, max-age=0, must-revalidate' },
+  })
+}
 
 function getSupabase() {
   const url =
@@ -95,31 +104,31 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('Failed to read quinta state', error)
-      return NextResponse.json({ error: 'No se pudo cargar el estado' }, { status: 500 })
+      return stateResponse({ error: 'No se pudo cargar el estado' }, 500)
     }
 
     const state = getStoredState(record)
-    if (!state) return NextResponse.json({ state: null })
+    if (!state) return stateResponse({ state: null })
 
-    return NextResponse.json({
+    return stateResponse({
       state: hasAdminSession(request) ? state : getPublicState(state),
     })
   } catch (error) {
     console.error('Supabase state read is not configured', error)
-    return NextResponse.json({ error: 'No se pudo cargar el estado' }, { status: 500 })
+    return stateResponse({ error: 'No se pudo cargar el estado' }, 500)
   }
 }
 
 async function saveState(request: NextRequest) {
   if (!hasAdminSession(request)) {
-    return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+    return stateResponse({ error: 'No autorizado' }, 401)
   }
 
   let body: unknown
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Solicitud inválida' }, { status: 400 })
+    return stateResponse({ error: 'Solicitud inválida' }, 400)
   }
 
   if (
@@ -130,10 +139,13 @@ async function saveState(request: NextRequest) {
     body.state === null ||
     Array.isArray(body.state)
   ) {
-    return NextResponse.json({ error: 'Estado inválido' }, { status: 400 })
+    return stateResponse({ error: 'Estado inválido' }, 400)
   }
 
   const state = body.state as AppState
+  if ('bookings' in state && !Array.isArray(state.bookings)) {
+    return stateResponse({ error: 'La lista de reservas debe ser un array' }, 400)
+  }
 
   try {
     const supabase = getSupabase()
@@ -145,25 +157,26 @@ async function saveState(request: NextRequest) {
 
     if (readError) {
       console.error('Failed to read quinta state before saving', readError)
-      return NextResponse.json({ error: 'No se pudo guardar el estado' }, { status: 500 })
+      return stateResponse({ error: 'No se pudo guardar el estado' }, 500)
     }
 
+    const stateToSave = { ...(getStoredState(existingRow) ?? {}), ...state }
     const id = existingRow?.id ?? true
     const stateColumn = existingRow ? getStateColumn(existingRow) : undefined
     const rowsToSave: Record<string, unknown>[] = stateColumn
-      ? [{ id, [stateColumn]: body.state }]
+      ? [{ id, [stateColumn]: stateToSave }]
       : existingRow
         ? [
             {
               id,
               ...Object.fromEntries(
                 Object.keys(existingRow)
-                  .filter((column) => !SYSTEM_COLUMNS.has(column) && column in state)
-                  .map((column) => [column, state[column]]),
+                  .filter((column) => !SYSTEM_COLUMNS.has(column) && column in stateToSave)
+                  .map((column) => [column, stateToSave[column]]),
               ),
             },
           ]
-        : STATE_COLUMN_CANDIDATES.map((column) => ({ id, [column]: state }))
+        : STATE_COLUMN_CANDIDATES.map((column) => ({ id, [column]: stateToSave }))
 
     let saveError: { code?: string; message?: string } | null = null
     let saved = false
@@ -184,13 +197,13 @@ async function saveState(request: NextRequest) {
 
     if (!saved) {
       console.error('Failed to save quinta state', saveError)
-      return NextResponse.json({ error: 'No se pudo guardar el estado' }, { status: 500 })
+      return stateResponse({ error: 'No se pudo guardar el estado' }, 500)
     }
 
-    return NextResponse.json({ saved: true })
+    return stateResponse({ saved: true })
   } catch (error) {
     console.error('Supabase state save is not configured', error)
-    return NextResponse.json({ error: 'No se pudo guardar el estado' }, { status: 500 })
+    return stateResponse({ error: 'No se pudo guardar el estado' }, 500)
   }
 }
 
