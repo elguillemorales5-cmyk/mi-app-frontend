@@ -190,8 +190,25 @@ async function saveState(request: NextRequest) {
         break
       }
 
-      saveError = error
-      if (!existingRow && error.code === 'PGRST204') continue
+      let candidateError = error
+      if (!existingRow && row.id === true && ['22P02', '42804'].includes(error.code ?? '')) {
+        const rowWithoutId = Object.fromEntries(
+          Object.entries(row).filter(([column]) => column !== 'id'),
+        )
+        const { error: defaultIdError } = await supabase
+          .from('quinta_app_state')
+          .upsert(rowWithoutId, { onConflict: 'id' })
+
+        if (!defaultIdError) {
+          saved = true
+          break
+        }
+
+        candidateError = defaultIdError
+      }
+
+      saveError = candidateError
+      if (!existingRow && candidateError.code === 'PGRST204') continue
       break
     }
 
