@@ -247,7 +247,7 @@ async function saveState(request: NextRequest) {
 
     if (
       'bookings' in state &&
-      !isDeepStrictEqual(savedState.bookings, stateToSave.bookings)
+      !isDeepStrictEqual(savedState.bookings, state.bookings)
     ) {
       console.error('Persisted booking list differs from the submitted state')
       return stateResponse({ error: 'No se pudieron guardar las reservas enviadas' }, 500)
