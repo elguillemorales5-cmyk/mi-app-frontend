@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { isDeepStrictEqual } from 'node:util'
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from '@/lib/admin-session'
 
 export const dynamic = 'force-dynamic'
@@ -194,13 +195,17 @@ async function saveState(request: NextRequest) {
 
     let saveError: { code?: string; message?: string } | null = null
     let saved = false
+    let savedRecord: Record<string, unknown> | null = null
     for (const row of rowsToSave) {
-      const { error } = await supabase
+      const { data: record, error } = await supabase
         .from('quinta_app_state')
         .upsert(row, { onConflict: 'id' })
+        .select('*')
+        .maybeSingle()
 
       if (!error) {
         saved = true
+        savedRecord = record
         break
       }
 
@@ -209,12 +214,15 @@ async function saveState(request: NextRequest) {
         const rowWithoutId = Object.fromEntries(
           Object.entries(row).filter(([column]) => column !== 'id'),
         )
-        const { error: defaultIdError } = await supabase
+        const { data: defaultIdRecord, error: defaultIdError } = await supabase
           .from('quinta_app_state')
           .upsert(rowWithoutId, { onConflict: 'id' })
+          .select('*')
+          .maybeSingle()
 
         if (!defaultIdError) {
           saved = true
+          savedRecord = defaultIdRecord
           break
         }
 
@@ -231,16 +239,18 @@ async function saveState(request: NextRequest) {
       return stateResponse({ error: 'No se pudo guardar el estado' }, 500)
     }
 
-    const { data: savedRecord, error: verifyError } = await getLatestStateRecord(supabase)
-    if (verifyError) {
-      console.error('Failed to verify saved quinta state', verifyError)
+    const savedState = getStoredState(savedRecord)
+    if (!savedState) {
+      console.error('Supabase upsert did not return the saved quinta state')
       return stateResponse({ error: 'No se pudo verificar el estado guardado' }, 500)
     }
 
-    const savedState = getStoredState(savedRecord)
-    if (!savedState) {
-      console.error('Saved quinta state could not be read back')
-      return stateResponse({ error: 'No se pudo verificar el estado guardado' }, 500)
+    if (
+      'bookings' in state &&
+      !isDeepStrictEqual(savedState.bookings, stateToSave.bookings)
+    ) {
+      console.error('Persisted booking list differs from the submitted state')
+      return stateResponse({ error: 'No se pudieron guardar las reservas enviadas' }, 500)
     }
 
     return stateResponse({ ok: true, state: savedState })
