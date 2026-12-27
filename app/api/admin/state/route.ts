@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from '@/lib/admin-session'
 
 export const dynamic = 'force-dynamic'
+export const revalidate = 0
 
 type AppState = Record<string, unknown>
 
@@ -29,6 +30,27 @@ function getSupabase() {
   return createClient(url, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
+}
+
+async function getLatestStateRecord(supabase: ReturnType<typeof getSupabase>) {
+  const withUpdatedAt = await supabase
+    .from('quinta_app_state')
+    .select('*')
+    .order('updated_at', { ascending: false, nullsFirst: false })
+    .order('id', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (!withUpdatedAt.error || !['42703', 'PGRST204'].includes(withUpdatedAt.error.code ?? '')) {
+    return withUpdatedAt
+  }
+
+  return supabase
+    .from('quinta_app_state')
+    .select('*')
+    .order('id', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 }
 
 function isStateObject(value: unknown): value is AppState {
@@ -96,11 +118,7 @@ function hasAdminSession(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     const supabase = getSupabase()
-    const { data: record, error } = await supabase
-      .from('quinta_app_state')
-      .select('*')
-      .limit(1)
-      .maybeSingle()
+    const { data: record, error } = await getLatestStateRecord(supabase)
 
     if (error) {
       console.error('Failed to read quinta state', error)
@@ -149,11 +167,7 @@ async function saveState(request: NextRequest) {
 
   try {
     const supabase = getSupabase()
-    const { data: existingRow, error: readError } = await supabase
-      .from('quinta_app_state')
-      .select('*')
-      .limit(1)
-      .maybeSingle()
+    const { data: existingRow, error: readError } = await getLatestStateRecord(supabase)
 
     if (readError) {
       console.error('Failed to read quinta state before saving', readError)
@@ -217,7 +231,19 @@ async function saveState(request: NextRequest) {
       return stateResponse({ error: 'No se pudo guardar el estado' }, 500)
     }
 
-    return stateResponse({ saved: true })
+    const { data: savedRecord, error: verifyError } = await getLatestStateRecord(supabase)
+    if (verifyError) {
+      console.error('Failed to verify saved quinta state', verifyError)
+      return stateResponse({ error: 'No se pudo verificar el estado guardado' }, 500)
+    }
+
+    const savedState = getStoredState(savedRecord)
+    if (!savedState) {
+      console.error('Saved quinta state could not be read back')
+      return stateResponse({ error: 'No se pudo verificar el estado guardado' }, 500)
+    }
+
+    return stateResponse({ ok: true, state: savedState })
   } catch (error) {
     console.error('Supabase state save is not configured', error)
     return stateResponse({ error: 'No se pudo guardar el estado' }, 500)
